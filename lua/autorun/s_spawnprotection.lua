@@ -43,6 +43,7 @@ function PLAYERMETA:SetExpirationDate(ExpirationDate, NOTIFYCODE)
 
     hook.Run("s_spawnprotection_expiration_date_changed", self, ExpirationDate, NOTIFYCODE or "")
     self:SetNWFloat("s_spawnprotection_expiration_date", ExpirationDate)
+    timer.Adjust("s_spawnprotection_spawndelay" .. self:UserID(), ExpirationDate - CurTime())
 end
 
 function PLAYERMETA:DeservesSpawnProtection()
@@ -56,10 +57,12 @@ end
 function PLAYERMETA:RewardSpawnProtection()
     --if self:DeservesSpawnProtection() == false then return end
     hook.Run("s_spawnprotection_rewarded", self)
-    -- NPCZ has an admin command called !notarget, if 
-    -- we didn't do this then admins would get targeted again by NPCs if they lose their spawn protection
-    self.WasAlreadyNoTarget = self:IsFlagSet(FL_NOTARGET)
-    self.NoTargetQueued = true
+    --
+    -- this formerly tracked whether or not the player was already notargeted, but that is too annoying to code, so it was removed.
+    if not self.WasAlreadyNoTarget then --
+        self.NoTargetQueued = true
+    end
+
     --
     self:SetNWFloat("s_spawnprotection_expiration_date", Words["EARNED"])
 end
@@ -76,11 +79,11 @@ function PLAYERMETA:spawnprotection_ColoredChatPrint(NOTIFYCODE)
 end
 
 function PLAYERMETA:RemoveSpawnProtection(NOTIFYCODE)
-    if SERVER and GetCachedConVarValue("s_spawnprotection_spawndelay_notifyplayers") == 1 then --
+    if SERVER and NOTIFYCODE and GetCachedConVarValue("s_spawnprotection_spawndelay_notifyplayers") == 1 then --
         self:spawnprotection_ColoredChatPrint(NOTIFYCODE)
     end
 
-    if not self.WasAlreadyNoTarget then self:RemoveFlags(FL_NOTARGET) end
+    self:RemoveFlags(FL_NOTARGET)
     hook.Run("s_spawnprotection_removed", self)
     self:SetNWFloat("s_spawnprotection_expiration_date", Words["EXPIRED"])
 end
@@ -291,11 +294,13 @@ elseif SERVER then
     end)
 
     hook.Add("PlayerDeath", "s_spawnprotection", function(victim, _, attacker)
+        victim:RemoveFlags(FL_NOTARGET)
         if victim:DeservesSpawnProtection() == false then return end
         victim:RewardSpawnProtection() -- Thanks Phatso https://github.com/CFC-Servers/cfc_spawn_protection/blob/61d822f7013f35984118093a90a05ef08d5500e6/lua/autorun/server/sv_spawn_protection.lua#L185
     end)
 
     hook.Add("PlayerSilentDeath", "s_spawnprotection", function(victim, _, attacker)
+        victim:RemoveFlags(FL_NOTARGET)
         if victim:DeservesSpawnProtection() == false then return end
         victim:RewardSpawnProtection() -- Thanks Phatso https://github.com/CFC-Servers/cfc_spawn_protection/blob/61d822f7013f35984118093a90a05ef08d5500e6/lua/autorun/server/sv_spawn_protection.lua#L185
     end)
@@ -304,7 +309,10 @@ elseif SERVER then
     hook.Add("PlayerSpawn", "s_spawnprotection", function(ply, _)
         AlreadyNotifed[ply] = nil
         UsedThisLife[ply] = nil
-        if ply.NoTargetQueued then ply:SetNoTarget(true) end
+        if ply.NoTargetQueued then
+            ply:SetNoTarget(true)
+            ply.NoTargetQueued = nil
+        end
     end)
 
     hook.Add("PlayerUse", "s_spawnprotection", function(ply, ent)
@@ -346,7 +354,7 @@ hook.Add("player_spawn", "s_spawnprotection", function(data)
     ply.MovementDecay = nil
     timer.Create("s_spawnprotection_spawndelay" .. data.userid, SpawnDelay, 1, function()
         if not IsValid(ply) then return end
-        if HasSpawnProt(ply) == false then return end
+        --if HasSpawnProt(ply) == false then return end
         ply:RemoveSpawnProtection()
     end)
 end)
@@ -396,7 +404,6 @@ hook.Add("PlayerSwitchWeapon", "s_spawnprotection", function(ply, _, _)
     ExpirationDate = math.Clamp(ExpirationDate, 0, ply:GetExpirationDate())
     --print("Decaying " .. ply:Nick() .. " in " .. ExpirationDate - CurTime() .. " seconds")
     ply:SetExpirationDate(ExpirationDate, "SWITCHED_WEAPON")
-    timer.Adjust("s_spawnprotection_spawndelay" .. ply:UserID(), ExpirationDate - CurTime())
     return
 end)
 
@@ -424,7 +431,6 @@ hook.Add("StartCommand", "s_spawnprotection", function(ply, ucmd)
             --print("Decaying " .. ply:Nick() .. " in " .. ExpirationDate - CurTime() .. " seconds")
             ply.MovementDecay = true
             ply:SetExpirationDate(ExpirationDate, "PLAYER_MOVED")
-            timer.Adjust("s_spawnprotection_spawndelay" .. ply:UserID(), ExpirationDate - CurTime())
         end
     elseif bit.band(ucmd:GetButtons(), bit.bor(AttackKeys)) ~= 0 and HasSpawnProt(ply) == true then
         if GetCachedConVarValue("s_spawnprotection_spawndelay_attack") ~= 0 then
