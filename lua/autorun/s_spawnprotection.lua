@@ -196,50 +196,53 @@ elseif SERVER then
     --[[--------------------------------
         Convars
     ----------------------------------]]
-    local s_spawnprotection_spawndelay = CreateConVar("s_spawnprotection_spawndelay", s_spawnprotection_spawndelay_default_value, FCVAR_ARCHIVE, "How long spawn protection lasts", 0)
-    local s_spawnprotection_spawndelay_value = s_spawnprotection_spawndelay:GetInt()
-    SetGlobal2Float("s_spawnprotection_spawndelay", s_spawnprotection_spawndelay_value)
-    cvars.AddChangeCallback("s_spawnprotection_spawndelay", function(_, old, new)
-        s_spawnprotection_spawndelay_value = tonumber(new)
-        SetGlobal2Float("s_spawnprotection_spawndelay", s_spawnprotection_spawndelay_value)
-        return
-    end, "s_spawnprotection_spawndelay")
+    local ConVars = {
+        --
+        ["s_spawnprotection_spawndelay"] = {
+            --
+            CreateConVar("s_spawnprotection_spawndelay", s_spawnprotection_spawndelay_default_value, FCVAR_ARCHIVE, "How long spawn protection lasts", 0),
+            "PLACEHOLDER"
+        },
+        ["s_spawnprotection_spawndelay_movement"] = {
+            --
+            CreateConVar("s_spawnprotection_spawndelay_movement", s_spawnprotection_spawndelay_default_movement_value, FCVAR_ARCHIVE, "How long spawn protection lasts after a player moves", 0),
+            "PLACEHOLDER"
+        },
+        ["s_spawnprotection_spawndelay_switchweapon"] = {
+            --
+            CreateConVar("s_spawnprotection_spawndelay_switchweapon", s_spawnprotection_spawndelay_default_switchweapon_value, FCVAR_ARCHIVE, "How long spawn protection lasts after switching weapons", 0),
+            "PLACEHOLDER"
+        },
+        ["s_spawnprotection_spawndelay_initialspawn"] = {
+            --
+            CreateConVar("s_spawnprotection_spawndelay_initialspawn", "300", FCVAR_ARCHIVE, "How long spawn protection lasts for a newly joining player", 0),
+            "PLACEHOLDER"
+        },
+    }
 
-    local s_spawnprotection_spawndelay_movement = CreateConVar("s_spawnprotection_spawndelay_movement", s_spawnprotection_spawndelay_default_movement_value, FCVAR_ARCHIVE, "How long spawn protection lasts after a player moves", 0)
-    local s_spawnprotection_spawndelay_movement_value = s_spawnprotection_spawndelay_movement:GetInt()
-    SetGlobal2Float("s_spawnprotection_spawndelay_movement", s_spawnprotection_spawndelay_movement_value)
-    cvars.AddChangeCallback("s_spawnprotection_spawndelay_movement", function(_, old, new)
-        s_spawnprotection_spawndelay_movement_value = tonumber(new)
-        SetGlobal2Float("s_spawnprotection_spawndelay_movement", s_spawnprotection_spawndelay_movement_value)
-        return
-    end, "s_spawnprotection_spawndelay_movement")
+    local function InitConVars()
+        for convarname, tbl in pairs(ConVars) do
+            local Convar = tbl[1]
+            local value = Convar:GetFloat()
+            tbl[2] = value
+            SetGlobal2Float(convarname, value)
+            --
+            cvars.AddChangeCallback(convarname, function(_, old, new)
+                tbl[2] = tonumber(new)
+                SetGlobal2Float(convarname, tbl[2])
+            end, convarname)
+        end
+    end
 
-    local s_spawnprotection_spawndelay_switchweapon = CreateConVar("s_spawnprotection_spawndelay_switchweapon", s_spawnprotection_spawndelay_default_switchweapon_value, FCVAR_ARCHIVE, "How long spawn protection lasts after switching weapons", 0)
-    local s_spawnprotection_spawndelay_switchweapon_value = s_spawnprotection_spawndelay_switchweapon:GetInt()
-    SetGlobal2Float("s_spawnprotection_spawndelay_switchweapon", s_spawnprotection_spawndelay_switchweapon_value)
-    cvars.AddChangeCallback("s_spawnprotection_spawndelay_switchweapon", function(_, old, new)
-        s_spawnprotection_spawndelay_switchweapon_value = tonumber(new)
-        SetGlobal2Float("s_spawnprotection_spawndelay_switchweapon", s_spawnprotection_spawndelay_switchweapon_value)
-        return
-    end, "s_spawnprotection_spawndelay_switchweapon")
-
-    local s_spawnprotection_spawndelay_initialspawn = CreateConVar("s_spawnprotection_spawndelay_initialspawn", "300", FCVAR_ARCHIVE, "How long spawn protection lasts for a newly joining player", 0)
-    local s_spawnprotection_spawndelay_initialspawn_value = s_spawnprotection_spawndelay_initialspawn:GetInt()
-    -- this doesn't need to be predicted with a default value, hopefully
-    SetGlobal2Float("s_spawnprotection_spawndelay_initialspawn", s_spawnprotection_spawndelay_initialspawn_value)
-    cvars.AddChangeCallback("s_spawnprotection_spawndelay_initialspawn", function(_, old, new)
-        s_spawnprotection_spawndelay_initialspawn_value = tonumber(new)
-        SetGlobal2Float("s_spawnprotection_spawndelay_initialspawn", s_spawnprotection_spawndelay_initialspawn_value)
-        return
-    end, "s_spawnprotection_spawndelay_initialspawn")
-
+    InitConVars()
+    hook.Add("InitPostEntity", "s_spawnprotection_initconvars", InitConVars)
+    --
+    --[[ the notifyplayers value doesnt use a global2float so it doesnt have to go with the rest of the stuff--]]
     local s_spawnprotection_spawndelay_notifyplayers = CreateConVar("s_spawnprotection_spawndelay_notifyplayers", "0", FCVAR_ARCHIVE, "Whether or not to inform players why their spawn protection was revoked", 0)
     s_spawnprotection_spawndelay_notifyplayers_value = s_spawnprotection_spawndelay_notifyplayers:GetInt()
     -- this doesn't need to be predicted with a default value, hopefully
-    SetGlobal2Float("s_spawnprotection_spawndelay_notifyplayers", s_spawnprotection_spawndelay_notifyplayers_value)
     cvars.AddChangeCallback("s_spawnprotection_spawndelay_initialspawn", function(_, old, new)
         s_spawnprotection_spawndelay_notifyplayers_value = tonumber(new)
-        SetGlobal2Float("s_spawnprotection_spawndelay_notifyplayers", s_spawnprotection_spawndelay_notifyplayers_value)
         return
     end, "s_spawnprotection_spawndelay_notifyplayers")
 
