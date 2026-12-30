@@ -6,7 +6,6 @@ local DefaultValues = {
     s_spawnprotection_spawndelay_attack_default_value = 0.0000001
 }
 
-s_spawnprotection_spawndelay_notifyplayers_value = nil -- this is special and not networked, so not need to put it in DefaultValues
 local ConVars = nil
 local function GetCachedConVarValue(convarname)
     return (SERVER and ConVars[convarname][2]) or GetGlobal2Float(convarname, DefaultValues[convarname .. "_default_value"])
@@ -37,7 +36,7 @@ local Notifications = {
 local PLAYERMETA = FindMetaTable("Player")
 local AlreadyNotifed = {}
 function PLAYERMETA:SetExpirationDate(ExpirationDate, NOTIFYCODE)
-    if NOTIFYCODE and Notifications[NOTIFYCODE] and s_spawnprotection_spawndelay_notifyplayers_value == 1 and not AlreadyNotifed[self] then --
+    if NOTIFYCODE and Notifications[NOTIFYCODE] and GetCachedConVarValue("s_spawnprotection_spawndelay_notifyplayers") == 1 and not AlreadyNotifed[self] then --
         self:ColoredChatPrint(NOTIFYCODE)
         AlreadyNotifed[self] = true
     end
@@ -77,7 +76,7 @@ function PLAYERMETA:ColoredChatPrint(NOTIFYCODE)
 end
 
 function PLAYERMETA:RemoveSpawnProtection(NOTIFYCODE)
-    if SERVER and s_spawnprotection_spawndelay_notifyplayers_value == 1 then --
+    if SERVER and GetCachedConVarValue("s_spawnprotection_spawndelay_notifyplayers") == 1 then --
         self:ColoredChatPrint(NOTIFYCODE)
     end
 
@@ -238,6 +237,11 @@ elseif SERVER then
             CreateConVar("s_spawnprotection_spawndelay_attack", DefaultValues["s_spawnprotection_spawndelay_attack_default_value"], FCVAR_ARCHIVE, "How long spawn protection lasts after using a weapon", 0),
             "PLACEHOLDER"
         },
+        ["s_spawnprotection_spawndelay_notifyplayers"] = {
+            --
+            CreateConVar("s_spawnprotection_spawndelay_notifyplayers", 0, FCVAR_ARCHIVE, "Whether or not to inform players why their spawn protection was revoked", 0),
+            "PLACEHOLDER"
+        },
     }
 
     local function InitConVars()
@@ -249,7 +253,9 @@ elseif SERVER then
             --
             cvars.AddChangeCallback(convarname, function(_, old, new)
                 ConVars[convarname][2] = tonumber(new)
-                SetGlobal2Float(convarname, ConVars[convarname][2])
+                if convarname ~= "s_spawnprotection_spawndelay_initialspawn" and convarname ~= "s_spawnprotection_spawndelay_notifyplayers" then --
+                    SetGlobal2Float(convarname, ConVars[convarname][2])
+                end
             end, convarname)
         end
     end
@@ -257,15 +263,6 @@ elseif SERVER then
     InitConVars()
     hook.Add("InitPostEntity", "s_spawnprotection_initconvars", InitConVars)
     --
-    --[[ the notifyplayers value doesnt use a global2float so it doesnt have to go with the rest of the stuff--]]
-    local s_spawnprotection_spawndelay_notifyplayers = CreateConVar("s_spawnprotection_spawndelay_notifyplayers", "0", FCVAR_ARCHIVE, "Whether or not to inform players why their spawn protection was revoked", 0)
-    s_spawnprotection_spawndelay_notifyplayers_value = s_spawnprotection_spawndelay_notifyplayers:GetInt()
-    -- this doesn't need to be predicted with a default value, hopefully
-    cvars.AddChangeCallback("s_spawnprotection_spawndelay_initialspawn", function(_, old, new)
-        s_spawnprotection_spawndelay_notifyplayers_value = tonumber(new)
-        return
-    end, "s_spawnprotection_spawndelay_notifyplayers")
-
     --[[--------------------------------
         Server specific stuff (can't really predict these)
     ----------------------------------]]
