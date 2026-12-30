@@ -220,6 +220,10 @@ elseif SERVER then
         },
     }
 
+    local function GetCachedConVarValue(convarname)
+        return ConVars[convarname][2]
+    end
+
     local function InitConVars()
         for convarname, tbl in pairs(ConVars) do
             local Convar = tbl[1]
@@ -252,7 +256,7 @@ elseif SERVER then
     hook.Add("PlayerInitialSpawn", "s_spawnprotection", function(ply, _)
         if ply:DeservesSpawnProtection() == false then return end
         ply:SetNWFloat("s_spawnprotection_initial_spawn", CurTime())
-        ply:SetExpirationDate(CurTime() + GetGlobal2Float("s_spawnprotection_spawndelay_initialspawn", s_spawnprotection_spawndelay_default_initialspawn_value), "INITIALSPAWN")
+        ply:SetExpirationDate(CurTime() + GetGlobal2Float("s_spawnprotection_spawndelay_initialspawn", GetCachedConVarValue("s_spawnprotection_spawndelay_initialspawn")), "INITIALSPAWN")
         return
     end)
 
@@ -322,7 +326,7 @@ hook.Add("player_spawn", "s_spawnprotection", function(data)
 
     if ply:DeservesSpawnProtection() == false then return end
     JustSpawned[ply] = CurTime()
-    local SpawnDelay = GetGlobal2Float("s_spawnprotection_spawndelay", s_spawnprotection_spawndelay_default_value)
+    local SpawnDelay = GetGlobal2Float("s_spawnprotection_spawndelay", GetCachedConVarValue("s_spawnprotection_spawndelay"))
     local ExpirationDate = CurTime() + SpawnDelay
     ply:SetExpirationDate(ExpirationDate, "PLAYERSPAWN")
     ply.FadingOut = nil
@@ -361,8 +365,9 @@ hook.Add("DoAnimationEvent", "s_spawnprotection", function(ply, event, data)
     end
 end)
 --]]
+local OBVIOUS_FALLBACK_VALUE = 999993
 hook.Add("PlayerSwitchWeapon", "s_spawnprotection", function(ply, _, _)
-    if GetGlobal2Float("s_spawnprotection_spawndelay_switchweapon", 1) == 0 then --
+    if GetGlobal2Float("s_spawnprotection_spawndelay_switchweapon", OBVIOUS_FALLBACK_VALUE) == 0 then --
         return
     end
 
@@ -375,7 +380,7 @@ hook.Add("PlayerSwitchWeapon", "s_spawnprotection", function(ply, _, _)
     end
 
     if HasSpawnProt(ply) == false then return end
-    local ExpirationDate = CurTime() + GetGlobal2Float("s_spawnprotection_spawndelay_switchweapon", s_spawnprotection_spawndelay_switchweapon_value)
+    local ExpirationDate = CurTime() + GetGlobal2Float("s_spawnprotection_spawndelay_switchweapon", GetCachedConVarValue("s_spawnprotection_spawndelay_switchweapon"))
     ExpirationDate = math.Clamp(ExpirationDate, 0, ply:GetExpirationDate())
     --print("Decaying " .. ply:Nick() .. " in " .. ExpirationDate - CurTime() .. " seconds")
     ply.FadingOut = true
@@ -401,8 +406,8 @@ hook.Add("StartCommand", "s_spawnprotection", function(ply, ucmd)
         return
     end
 
-    if bit.band(ucmd:GetButtons(), bit.bor(MovementKeys)) ~= 0 and HasSpawnProt(ply) == true and not ply.MovementDecay then --
-        local ExpirationDate = CurTime() + GetGlobal2Float("s_spawnprotection_spawndelay_movement", s_spawnprotection_spawndelay_movement_value)
+    if bit.band(ucmd:GetButtons(), bit.bor(MovementKeys)) ~= 0 and HasSpawnProt(ply) == true and not ply.MovementDecay then
+        local ExpirationDate = CurTime() + GetGlobal2Float("s_spawnprotection_spawndelay_movement", GetCachedConVarValue("s_spawnprotection_spawndelay_switchweapon"))
         ExpirationDate = math.Clamp(ExpirationDate, 0, ply:GetExpirationDate())
         --print("Decaying " .. ply:Nick() .. " in " .. ExpirationDate - CurTime() .. " seconds")
         ply.MovementDecay = true
