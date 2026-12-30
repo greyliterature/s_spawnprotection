@@ -246,20 +246,6 @@ elseif SERVER then
     --[[--------------------------------
         Server specific stuff (can't really predict these)
     ----------------------------------]]
-    --[[
-    hook.Add("PlayerInitialSpawn", "s_spawnprotection", function(ply, _)
-        ply.InitialSpawn = true
-        local SpawnDelay = s_spawnprotection_spawndelay_initialspawn_value
-        local ExpirationDate = CurTime() + SpawnDelay
-        ply:SetExpirationDate(ExpirationDate)
-        timer.Create("s_spawnprotection_spawndelay" .. ply:UserID(), SpawnDelay, 1, function()
-            if not IsValid(ply) then return end
-            if HasSpawnProt(ply) == false then return end
-            SpawnPrint(ply)
-            ply:RemoveSpawnProtection()
-        end)
-    end)
-    --]]
     hook.Add("PlayerInitialSpawn", "s_spawnprotection", function(ply, _)
         if ply:DeservesSpawnProtection() == false then return end
         ply:SetNWFloat("s_spawnprotection_initial_spawn", CurTime())
@@ -373,6 +359,10 @@ hook.Add("DoAnimationEvent", "s_spawnprotection", function(ply, event, data)
 end)
 --]]
 hook.Add("PlayerSwitchWeapon", "s_spawnprotection", function(ply, _, _)
+    if GetGlobal2Float("s_spawnprotection_spawndelay_switchweapon", 1) == 0 then --
+        return
+    end
+
     if CurTime() < ply:GetNWFloat("s_spawnprotection_initial_spawn", -99) + InitialSpawnedThreshold then --
         return
     end
@@ -391,36 +381,6 @@ hook.Add("PlayerSwitchWeapon", "s_spawnprotection", function(ply, _, _)
     return
 end)
 
---[[
-local MoveActivitys = {
-    [ACT_MP_RUN] = true,
-    [ACT_MP_WALK] = true,
-    [ACT_MP_JUMP] = true,
-    [ACT_GMOD_NOCLIP_LAYER] = true, -- player would be able to bypass spawn protection by noclipping (noclipping makes you not have any anims, so i have to get when the noclip STARTS)
-}
-
-hook.Add("TranslateActivity", "s_spawnprotection", function(ply, act)
-    -- the wiki says "Isn't called when CalcMainActivity returns a valid override sequence id", i hope this doesnt break with pac or anything
-    if InitialSpawns and InitialSpawns[ply:SteamID()] then
-        if CurTime() < InitialSpawns[ply:SteamID()] + InitialSpawnedThreshold then return end
-        InitialSpawns[ply:UserID()] = nil
-    end
-
-    if HasSpawnProt(ply) == false then return end
-    if JustSpawned[ply] and CurTime() < JustSpawned[ply] + JustSpawnedThreshold then -- the player runs ACT_MP_JUMP on spawn, so there has to be a window
-        return
-    end
-
-    if MoveActivitys[act] and not ply.MovementDecay then
-        local ExpirationDate = CurTime() + GetGlobal2Float("s_spawnprotection_spawndelay_movement", s_spawnprotection_spawndelay_movement_value)
-        ExpirationDate = math.Clamp(ExpirationDate, 0, ply:GetExpirationDate())
-        print("Decaying " .. ply:Nick() .. " in " .. ExpirationDate - CurTime() .. " seconds")
-        ply.MovementDecay = true
-        ply:SetExpirationDate(ExpirationDate)
-        timer.Adjust("s_spawnprotection_spawndelay" .. ply:UserID(), ExpirationDate - CurTime())
-    end
-end)
---]]
 local MovementKeys = IN_FORWARD + IN_BACK + IN_MOVERIGHT + IN_MOVELEFT -- + IN_JUMP -- IN_JUMP is a bad idea, sets off right on spawn
 local AttackKeys = IN_ATTACK + IN_ATTACK2 + IN_RELOAD + IN_GRENADE1 + IN_GRENADE2 -- surely IN_GRENADE does something in some addon?
 local WeaponWhitelist = {
