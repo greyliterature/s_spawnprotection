@@ -36,8 +36,8 @@ local Notifications = {
 local PLAYERMETA = FindMetaTable("Player")
 local AlreadyNotifed = {}
 function PLAYERMETA:SetExpirationDate(ExpirationDate, NOTIFYCODE)
-    if NOTIFYCODE and Notifications[NOTIFYCODE] and GetCachedConVarValue("s_spawnprotection_spawndelay_notifyplayers") == 1 and not AlreadyNotifed[self] then --
-        self:ColoredChatPrint(NOTIFYCODE)
+    if NOTIFYCODE and Notifications[NOTIFYCODE] and GetCachedConVarValue("s_spawnprotection_spawndelay_notifyplayers") == 1 and not AlreadyNotifed[self] and SERVER then --
+        self:spawnprotection_ColoredChatPrint(NOTIFYCODE)
         AlreadyNotifed[self] = true
     end
 
@@ -69,7 +69,7 @@ function PLAYERMETA:GetExpirationDate()
 end
 
 if SERVER then util.AddNetworkString("s_coloredchatprint") end
-function PLAYERMETA:ColoredChatPrint(NOTIFYCODE)
+function PLAYERMETA:spawnprotection_ColoredChatPrint(NOTIFYCODE)
     net.Start("s_coloredchatprint")
     net.WriteString(NOTIFYCODE) -- we have a shared static table, so the client can just read off of that
     net.Send(self)
@@ -77,7 +77,7 @@ end
 
 function PLAYERMETA:RemoveSpawnProtection(NOTIFYCODE)
     if SERVER and GetCachedConVarValue("s_spawnprotection_spawndelay_notifyplayers") == 1 then --
-        self:ColoredChatPrint(NOTIFYCODE)
+        self:spawnprotection_ColoredChatPrint(NOTIFYCODE)
     end
 
     if not self.WasAlreadyNoTarget then self:RemoveFlags(FL_NOTARGET) end
