@@ -53,6 +53,11 @@ end
 function PLAYERMETA:RewardSpawnProtection()
     --if self:DeservesSpawnProtection() == false then return end
     hook.Run("s_spawnprotection_rewarded", self)
+    -- NPCZ has an admin command called !notarget, if 
+    -- we didn't do this then admins would get targeted again by NPCs if they lose their spawn protection
+    self.WasAlreadyNoTarget = self:IsFlagSet(FL_NOTARGET)
+    self.NoTargetQueued = true
+    --
     self:SetNWFloat("s_spawnprotection_expiration_date", Words["EARNED"])
 end
 
@@ -72,6 +77,7 @@ function PLAYERMETA:RemoveSpawnProtection(NOTIFYCODE)
         self:ColoredChatPrint(NOTIFYCODE)
     end
 
+    if not self.WasAlreadyNoTarget then self:RemoveFlags(FL_NOTARGET) end
     hook.Run("s_spawnprotection_removed", self)
     self:SetNWFloat("s_spawnprotection_expiration_date", Words["EXPIRED"])
 end
@@ -292,7 +298,7 @@ elseif SERVER then
     hook.Add("PlayerSpawn", "s_spawnprotection", function(ply, _)
         AlreadyNotifed[ply] = nil
         UsedThisLife[ply] = nil
-        return
+        if ply.NoTargetQueued then ply:SetNoTarget(true) end
     end)
 
     hook.Add("PlayerUse", "s_spawnprotection", function(ply, ent)
