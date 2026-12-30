@@ -1,11 +1,15 @@
 -- do not change these values unless you know what you're doing or want to potentially break the script
-local s_spawnprotection_spawndelay_default_value = 5
-local s_spawnprotection_spawndelay_default_movement_value = 2
-local s_spawnprotection_spawndelay_default_switchweapon_value = 0.5
-local s_spawnprotection_spawndelay_notifyplayers_value = nil
+local DefaultValues = {
+    s_spawnprotection_spawndelay_default_value = 5,
+    s_spawnprotection_spawndelay_movement_default_value = 2,
+    s_spawnprotection_spawndelay_switchweapon_default_value = 0.5,
+    s_spawnprotection_spawndelay_attack_default_value = 0.0000001
+}
+
+s_spawnprotection_spawndelay_notifyplayers_value = nil -- this is special and not networked, so not need to put it in DefaultValues
 local ConVars = nil
 local function GetCachedConVarValue(convarname)
-    return ConVars[convarname][2]
+    return (SERVER and ConVars[convarname][2]) or GetGlobal2Float(convarname, DefaultValues[convarname .. "_default_value"])
 end
 
 --[[--------------------------------
@@ -211,22 +215,27 @@ elseif SERVER then
         --
         ["s_spawnprotection_spawndelay"] = {
             --
-            CreateConVar("s_spawnprotection_spawndelay", s_spawnprotection_spawndelay_default_value, FCVAR_ARCHIVE, "How long spawn protection lasts", 0),
+            CreateConVar("s_spawnprotection_spawndelay", DefaultValues["s_spawnprotection_spawndelay_default_value"], FCVAR_ARCHIVE, "How long spawn protection lasts", 0),
             "PLACEHOLDER"
         },
         ["s_spawnprotection_spawndelay_movement"] = {
             --
-            CreateConVar("s_spawnprotection_spawndelay_movement", s_spawnprotection_spawndelay_default_movement_value, FCVAR_ARCHIVE, "How long spawn protection lasts after a player moves", 0),
+            CreateConVar("s_spawnprotection_spawndelay_movement", DefaultValues["s_spawnprotection_spawndelay_movement_default_value"], FCVAR_ARCHIVE, "How long spawn protection lasts after a player moves", 0),
             "PLACEHOLDER"
         },
         ["s_spawnprotection_spawndelay_switchweapon"] = {
             --
-            CreateConVar("s_spawnprotection_spawndelay_switchweapon", s_spawnprotection_spawndelay_default_switchweapon_value, FCVAR_ARCHIVE, "How long spawn protection lasts after switching weapons", 0),
+            CreateConVar("s_spawnprotection_spawndelay_switchweapon", DefaultValues["s_spawnprotection_spawndelay_switchweapon_default_value"], FCVAR_ARCHIVE, "How long spawn protection lasts after switching weapons", 0),
             "PLACEHOLDER"
         },
         ["s_spawnprotection_spawndelay_initialspawn"] = {
             --
             CreateConVar("s_spawnprotection_spawndelay_initialspawn", "300", FCVAR_ARCHIVE, "How long spawn protection lasts for a newly joining player", 0),
+            "PLACEHOLDER"
+        },
+        ["s_spawnprotection_spawndelay_attack"] = {
+            --
+            CreateConVar("s_spawnprotection_spawndelay_attack", DefaultValues["s_spawnprotection_spawndelay_attack_default_value"], FCVAR_ARCHIVE, "How long spawn protection lasts after using a weapon", 0),
             "PLACEHOLDER"
         },
     }
@@ -235,12 +244,12 @@ elseif SERVER then
         for convarname, tbl in pairs(ConVars) do
             local Convar = tbl[1]
             local value = Convar:GetFloat()
-            tbl[2] = value
+            ConVars[convarname][2] = value
             SetGlobal2Float(convarname, value)
             --
             cvars.AddChangeCallback(convarname, function(_, old, new)
-                tbl[2] = tonumber(new)
-                SetGlobal2Float(convarname, tbl[2])
+                ConVars[convarname][2] = tonumber(new)
+                SetGlobal2Float(convarname, ConVars[convarname][2])
             end, convarname)
         end
     end
@@ -263,7 +272,7 @@ elseif SERVER then
     hook.Add("PlayerInitialSpawn", "s_spawnprotection", function(ply, _)
         if ply:DeservesSpawnProtection() == false then return end
         ply:SetNWFloat("s_spawnprotection_initial_spawn", CurTime())
-        ply:SetExpirationDate(CurTime() + GetGlobal2Float("s_spawnprotection_spawndelay_initialspawn", GetCachedConVarValue("s_spawnprotection_spawndelay_initialspawn")), "INITIALSPAWN")
+        ply:SetExpirationDate(CurTime() + GetCachedConVarValue("s_spawnprotection_spawndelay_initialspawn"), "INITIALSPAWN")
         return
     end)
 
@@ -333,7 +342,7 @@ hook.Add("player_spawn", "s_spawnprotection", function(data)
 
     if ply:DeservesSpawnProtection() == false then return end
     JustSpawned[ply] = CurTime()
-    local SpawnDelay = GetGlobal2Float("s_spawnprotection_spawndelay", (SERVER and GetCachedConVarValue("s_spawnprotection_spawndelay")) or s_spawnprotection_spawndelay_default_value)
+    local SpawnDelay = GetCachedConVarValue("s_spawnprotection_spawndelay")
     local ExpirationDate = CurTime() + SpawnDelay
     ply:SetExpirationDate(ExpirationDate, "PLAYERSPAWN")
     ply.FadingOut = nil
@@ -372,9 +381,8 @@ hook.Add("DoAnimationEvent", "s_spawnprotection", function(ply, event, data)
     end
 end)
 --]]
-local OBVIOUS_FALLBACK_VALUE = 999993
 hook.Add("PlayerSwitchWeapon", "s_spawnprotection", function(ply, _, _)
-    if GetGlobal2Float("s_spawnprotection_spawndelay_switchweapon", OBVIOUS_FALLBACK_VALUE) == 0 then --
+    if GetCachedConVarValue("s_spawnprotection_spawndelay_switchweapon") == 0 then --
         return
     end
 
@@ -387,10 +395,9 @@ hook.Add("PlayerSwitchWeapon", "s_spawnprotection", function(ply, _, _)
     end
 
     if HasSpawnProt(ply) == false then return end
-    local ExpirationDate = CurTime() + GetGlobal2Float("s_spawnprotection_spawndelay_switchweapon", (SERVER and GetCachedConVarValue("s_spawnprotection_spawndelay_switchweapon")) or s_spawnprotection_spawndelay_default_switchweapon_value)
+    local ExpirationDate = CurTime() + GetCachedConVarValue("s_spawnprotection_spawndelay_switchweapon")
     ExpirationDate = math.Clamp(ExpirationDate, 0, ply:GetExpirationDate())
     --print("Decaying " .. ply:Nick() .. " in " .. ExpirationDate - CurTime() .. " seconds")
-    ply.FadingOut = true
     ply:SetExpirationDate(ExpirationDate, "SWITCHED_WEAPON")
     timer.Adjust("s_spawnprotection_spawndelay" .. ply:UserID(), ExpirationDate - CurTime())
     return
@@ -415,7 +422,7 @@ hook.Add("StartCommand", "s_spawnprotection", function(ply, ucmd)
 
     if bit.band(ucmd:GetButtons(), bit.bor(MovementKeys)) ~= 0 and HasSpawnProt(ply) == true and not ply.MovementDecay then
         if GetCachedConVarValue("s_spawnprotection_spawndelay_movement") ~= 0 then
-            local ExpirationDate = CurTime() + GetGlobal2Float("s_spawnprotection_spawndelay_movement", (SERVER and GetCachedConVarValue("s_spawnprotection_spawndelay_movement")) or s_spawnprotection_spawndelay_default_movement_value)
+            local ExpirationDate = CurTime() + GetCachedConVarValue("s_spawnprotection_spawndelay_movement")
             ExpirationDate = math.Clamp(ExpirationDate, 0, ply:GetExpirationDate())
             --print("Decaying " .. ply:Nick() .. " in " .. ExpirationDate - CurTime() .. " seconds")
             ply.MovementDecay = true
@@ -423,10 +430,13 @@ hook.Add("StartCommand", "s_spawnprotection", function(ply, ucmd)
             timer.Adjust("s_spawnprotection_spawndelay" .. ply:UserID(), ExpirationDate - CurTime())
         end
     elseif bit.band(ucmd:GetButtons(), bit.bor(AttackKeys)) ~= 0 and HasSpawnProt(ply) == true then
-        local weap = ply:GetActiveWeapon()
-        if IsValid(weap) and WeaponWhitelist[weap:GetClass()] then return end
-        ply.FadingOut = true
-        ply:RemoveSpawnProtection("PLAYER_ATTACKED")
+        if GetCachedConVarValue("s_spawnprotection_spawndelay_attack") ~= 0 then
+            local weap = ply:GetActiveWeapon()
+            if IsValid(weap) and WeaponWhitelist[weap:GetClass()] then return end
+            local ExpirationDate = CurTime() + GetCachedConVarValue("s_spawnprotection_spawndelay_attack")
+            ExpirationDate = math.Clamp(ExpirationDate, 0, ply:GetExpirationDate())
+            ply:SetExpirationDate(ExpirationDate, "PLAYER_ATTACKED")
+        end
     end
 end)
 
