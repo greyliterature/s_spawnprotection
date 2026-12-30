@@ -414,12 +414,14 @@ hook.Add("StartCommand", "s_spawnprotection", function(ply, ucmd)
     end
 
     if bit.band(ucmd:GetButtons(), bit.bor(MovementKeys)) ~= 0 and HasSpawnProt(ply) == true and not ply.MovementDecay then
-        local ExpirationDate = CurTime() + GetGlobal2Float("s_spawnprotection_spawndelay_movement", (SERVER and GetCachedConVarValue("s_spawnprotection_spawndelay_movement")) or s_spawnprotection_spawndelay_default_movement_value)
-        ExpirationDate = math.Clamp(ExpirationDate, 0, ply:GetExpirationDate())
-        --print("Decaying " .. ply:Nick() .. " in " .. ExpirationDate - CurTime() .. " seconds")
-        ply.MovementDecay = true
-        ply:SetExpirationDate(ExpirationDate, "PLAYER_MOVED")
-        timer.Adjust("s_spawnprotection_spawndelay" .. ply:UserID(), ExpirationDate - CurTime())
+        if GetCachedConVarValue("s_spawnprotection_spawndelay_movement") ~= 0 then
+            local ExpirationDate = CurTime() + GetGlobal2Float("s_spawnprotection_spawndelay_movement", (SERVER and GetCachedConVarValue("s_spawnprotection_spawndelay_movement")) or s_spawnprotection_spawndelay_default_movement_value)
+            ExpirationDate = math.Clamp(ExpirationDate, 0, ply:GetExpirationDate())
+            --print("Decaying " .. ply:Nick() .. " in " .. ExpirationDate - CurTime() .. " seconds")
+            ply.MovementDecay = true
+            ply:SetExpirationDate(ExpirationDate, "PLAYER_MOVED")
+            timer.Adjust("s_spawnprotection_spawndelay" .. ply:UserID(), ExpirationDate - CurTime())
+        end
     elseif bit.band(ucmd:GetButtons(), bit.bor(AttackKeys)) ~= 0 and HasSpawnProt(ply) == true then
         local weap = ply:GetActiveWeapon()
         if IsValid(weap) and WeaponWhitelist[weap:GetClass()] then return end
